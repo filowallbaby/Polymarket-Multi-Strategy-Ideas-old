@@ -1,0 +1,27 @@
+# Python 3.10+ (developed on 3.11)
+
+# Core
+httpx>=0.27
+PyYAML>=6.0
+python-dotenv>=1.0
+py-clob-client>=0.20
+scipy>=1.11
+tzdata>=2024.1      # time zone data for zoneinfo, needed on Windows
+
+# Drift (Solana) prices and hedging. driftpy pins its own solana/solders/
+# websockets versions, so let it pick them.
+driftpy>=0.8
+
+# Scraping for the data sources
+beautifulsoup4>=4.12
+playwright>=1.40    # then run: python -m playwright install chromium
+websockets>=13.0
+base58>=2.1
+
+# Optional sources, only used if enabled in config.yaml
+yfinance>=0.2       # earnings_calendar.use_yahoo_finance
+ib_async>=1.0       # Interactive Brokers market data
+
+# Tests
+pytest>=8.0
+pytest-asyncio>=0.23

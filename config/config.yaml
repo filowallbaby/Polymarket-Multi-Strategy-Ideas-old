@@ -1,0 +1,190 @@
+# Polymarket bot config. Anything left out falls back to the defaults in config/settings.py
+
+# API keys. Leave them empty here and set them as environment variables or in
+# a .env file next to main.py (see README): POLYMARKET_PRIVATE_KEY,
+# POLYMARKET_FUNDER_ADDRESS, DRIFT_PRIVATE_KEY, YOUTUBE_API_KEY
+
+# Polymarket: Ethereum wallet (proxy only)
+polymarket:
+  private_key: ""
+  funder_address: ""
+  signature_type: 2  # 0 = EOA, 1 = email login, 2 = browser wallet (Gnosis Safe proxy)
+
+# Drift Protocol (Solana DEX), used to hedge crypto markets
+
+drift:
+  private_key: ""
+  rpc_url: "https://rpc.ankr.com/solana"
+  sub_account_id: 0  # 0 = default sub-account
+
+# YouTube Data API key, used to find the video for speech mention markets
+youtube_api_key: ""
+
+
+# Global
+
+# Fixed size of every trade, in USD
+fixed_trade_size_usd: 10
+
+# Drift hedge notional = fixed_trade_size_usd x hedge_leverage. The hedge has
+# to cover the whole stake, which a small move in the underlying can't do at 1x
+hedge_leverage: 5
+
+# Cancel an entry order that hasn't filled after this many seconds
+entry_timeout_seconds: 300
+
+scanner:
+  scan_interval_seconds: 30
+  min_volume_24h: 1000
+  min_liquidity: 1000
+  max_markets_per_scan: 1000
+
+# Strategies
+
+event_driven:
+  enabled: true
+  min_sources_required: 1
+  min_confidence: 0.90
+  news_check_interval_seconds: 30
+
+fair_value:
+  enabled: true
+  min_time_to_expiry_hours: 0.5
+  max_time_to_expiry_hours: 168.0
+  volatility_lookback_multiplier: 1.5
+
+market_making:
+  enabled: true
+  max_spread_pct: 30
+  bid_ask_imbalance_max: 0.5
+  max_open_orders: 10
+
+sports_live_racing:
+  enabled: true
+  sports:
+    - nba
+    - nfl
+    - soccer
+    - nhl
+    - mlb
+  data_sources:
+    - flashscore      # WebSocket, ~1-3s delay
+  min_confidence: 0.90
+  poll_interval_seconds: 3
+
+esports_live_racing:
+  enabled: true
+  games:
+    - lol
+  data_sources:
+    - lolesports      # Riot official API, ~5-15s delay
+  poll_interval_seconds: 3
+
+earnings_calendar:
+  enabled: true
+  use_sec_edgar: true       # ~10-30s after the 8-K is filed
+  use_google_news: true     # ~30-60s, headlines only
+  use_yahoo_finance: false  # 15-60 min, too slow to race
+  entry_type: MARKET
+  poll_interval_seconds: 3
+
+mention_count:
+  enabled: true
+  trigger_distance: 1
+  min_video_confidence: 0.6
+  speech_sources:
+    - youtube_captions
+  poll_interval_seconds: 3
+
+# Twitter/X via Nitter (free scraping of a Twitter mirror). Used for tweet
+# counting ("Elon 240-259 tweets" markets) and as a news source
+
+twitter:
+  enabled: true
+  # Public instances, rotated automatically when one fails. Update the list
+  # when they stop working
+  nitter_instances:
+    - nitter.poast.org
+    - nitter.privacydev.net
+    - nitter.woodland.cafe
+    - nitter.net
+    - nitter.cz
+    - nitter.1d4.us
+  # Trusted accounts
+  whitelisted_accounts:
+    # News agencies
+    - reuters
+    - ap
+    - bbcbreaking
+    - afp
+    # Crypto
+    - whale_alert
+    - coindesk
+    - cointelegraph
+    # Finance
+    - wsj
+    - bloomberg
+    - ft
+    - cnbc
+    # Politics/Government
+    - potus
+    - whitehouse
+    - federalreserve
+    # Tech influencers
+    - elonmusk
+    - sama
+    - naval
+  request_timeout: 15
+  max_retries: 3
+
+legal_certainty:
+  enabled: true
+  sources:
+    - court_listener  # public case law database, free API
+    - supreme_court   # SCOTUS opinions RSS
+    - reuters_legal   # scraped, needs Playwright
+  max_hours_to_expiry: 48
+  poll_interval_seconds: 30
+
+# Filters
+
+filters:
+  skip_subjective: true
+  subjective_patterns:
+    - "best .* (model|product|company|stock|crypto)"
+    - "worst .* (model|product|company|stock|crypto)"
+    - "most (influential|popular|important|successful)"
+    - "will .* be (better|worse) than"
+    - "which .* (best|worst|most)"
+    - "who .* (best|worst|most)"
+    - "rank .* (best|top)"
+    - "greatest .* (of all time|ever)"
+    - "top .* (player|team|company)"
+  max_days_before_event: 1
+
+# Delta-neutral management of hedged positions
+
+delta_management:
+  enabled: true
+  rebalance_interval_seconds: 30
+  drift_threshold_pct: 1.0  # Rebalance once drift exceeds this, in percent
+  max_rebalance_attempts: 10  # Max consecutive attempts
+
+# Mutual exclusivity: markets with mutually exclusive options (e.g. multi-candidate elections)
+
+mutual_exclusivity:
+  enabled: true
+  auto_no_signals: true  # Buy NO on the options a confirmed outcome rules out
+
+# Rate limiting
+
+rate_limiting:
+  order_cooldown_seconds: 1  # Min seconds between orders
+  cloudflare_backoff_seconds: 60  # Wait after a Cloudflare error
+
+# Logging
+
+logging:
+  trade_log_file: logs/trades.log
+  app_log_file: logs/app.log
+  log_level: INFO
