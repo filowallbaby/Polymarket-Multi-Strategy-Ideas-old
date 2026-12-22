@@ -29,7 +29,7 @@ def _names_future_year(text: str, now: datetime) -> bool:
 
 @dataclass
 class ScheduledMarket:
-    """A watchlist entry, with what we need to decide when to promote it."""
+    """A market waiting for its monitoring window or event start."""
     market: Market
     event_start_date: Optional[datetime]
     event_type: EventType = EventType.UNKNOWN
@@ -89,11 +89,7 @@ class Watchlist:
         return None
 
     def get_ready_markets(self) -> list[Market]:
-        """
-        Markets whose event has started and can be promoted to CONTINUOUS.
-
-        They stay on the watchlist; removing them is up to the caller.
-        """
+        """Return markets ready for continuous monitoring. The caller removes them after promotion."""
         ready = []
         for scheduled in self._scheduled.values():
             if scheduled.is_ready:
