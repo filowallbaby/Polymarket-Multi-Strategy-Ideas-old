@@ -36,50 +36,42 @@ class StrategyRouter:
     def __init__(self, config: Config):
         self.config = config
         self._strategies: dict[StrategyType, BaseStrategy] = {}
-        # market_id -> strategy, so a market isn't re-routed on every scan
         self._market_assignments: dict[str, StrategyType] = {}
         self._init_strategies()
 
     def _init_strategies(self) -> None:
         """Instantiate every strategy enabled in the config."""
-        # News and announcements
         if self.config.event_driven.enabled:
             self._strategies[StrategyType.EVENT_DRIVEN] = EventDrivenStrategy(
                 self.config.event_driven,
                 twitter_config=self.config.twitter if self.config.twitter.enabled else None,
             )
 
-        # Fair value pricing for crypto/finance assets
         if self.config.fair_value.enabled:
             self._strategies[StrategyType.FAIR_VALUE] = FairValueStrategy(
                 self.config.fair_value
             )
 
-        # Profits from wide spreads
         if self.config.market_making.enabled:
             self._strategies[StrategyType.MARKET_MAKING] = MarketMakingStrategy(
                 self.config.market_making
             )
 
-        # Live sports events
         if self.config.sports_live_racing.enabled:
             self._strategies[StrategyType.SPORTS_LIVE_RACING] = SportsLiveRacingStrategy(
                 self.config.sports_live_racing
             )
 
-        # Live esports, e.g. League of Legends
         if self.config.esports_live_racing.enabled:
             self._strategies[StrategyType.ESPORTS_LIVE_RACING] = EsportsLiveRacingStrategy(
                 self.config.esports_live_racing
             )
 
-        # Company earnings calendar
         if self.config.earnings_calendar.enabled:
             self._strategies[StrategyType.EARNINGS_CALENDAR] = EarningsCalendarStrategy(
                 self.config.earnings_calendar
             )
 
-        # Mention counts on social media and in the press
         if self.config.mention_count.enabled:
             self._strategies[StrategyType.MENTION_COUNT] = MentionCountStrategy(
                 self.config.mention_count,
@@ -87,7 +79,6 @@ class StrategyRouter:
                 twitter_config=self.config.twitter,
             )
 
-        # Legal events where the outcome is near certain
         if self.config.legal_certainty.enabled:
             self._strategies[StrategyType.LEGAL_CERTAINTY] = LegalCertaintyStrategy(
                 self.config.legal_certainty
@@ -96,7 +87,7 @@ class StrategyRouter:
         logger.info(f"Initialized {len(self._strategies)} strategies")
 
     def route(self, market: Market) -> StrategyType:
-        """Return the strategy for a market (NONE if nothing fits). The result is cached."""
+        """Reuse the previous match, or try the active strategies in routing order."""
         if market.id in self._market_assignments:
             return self._market_assignments[market.id]
 
@@ -146,8 +137,8 @@ class StrategyRouter:
 
     def get_assigned_markets(self, strategy_type: StrategyType) -> list[str]:
         return [
-            market_id for market_id, st in self._market_assignments.items()
-            if st == strategy_type
+            market_id for market_id, assigned_type in self._market_assignments.items()
+            if assigned_type == strategy_type
         ]
 
     def get_all_assignments(self) -> dict[str, StrategyType]:
@@ -156,12 +147,12 @@ class StrategyRouter:
 
     def get_strategy_stats(self) -> dict[str, int]:
         """Number of markets per strategy, including strategies with none."""
-        stats = {st.name: 0 for st in StrategyType}
-        for st in self._market_assignments.values():
-            stats[st.name] += 1
+        stats = {strategy_type.name: 0 for strategy_type in StrategyType}
+        for assigned_type in self._market_assignments.values():
+            stats[assigned_type.name] += 1
 
         return stats
 
     def get_active_strategies(self) -> list[str]:
         """Names of the strategies enabled in config."""
-        return [st.name for st in self._strategies.keys()]
+        return [strategy_type.name for strategy_type in self._strategies]
