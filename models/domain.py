@@ -314,6 +314,7 @@ class StrategySignal:
     token_id: str
 
     target_price: Decimal
+    # The bot sets the share count from fixed_trade_size_usd and target_price before execution.
     target_size: Decimal
 
     confidence: Decimal = Decimal("0")
