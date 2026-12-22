@@ -1,156 +1,48 @@
 # Polymarket Multi Strategy Ideas
 
-An async Python bot that trades [Polymarket](https://polymarket.com) prediction
-markets. It scans the active markets, hands each one to a strategy that knows
-how to price it, places limit orders on the Polymarket CLOB, and follows the
-positions until they close. Crypto price markets can be hedged with perps on
-[Drift](https://www.drift.trade) (Solana).
+This is a Python bot for trying out different ways to price a [Polymarket](https://polymarket.com) market. Give it a basketball game and it looks at the live score. Give it a question about Bitcoin and it compares the market price with an estimate based on prices from [Drift](https://www.drift.trade).
 
-This is a personal project and it trades real money when you give it keys.
-Run it read-only first (no keys) and read the logs before you let it trade.
+**On a fresh checkout with no wallet keys, it watches markets and logs the orders it would send. With trading credentials configured, the same command can send real orders.** Read-only logs don't simulate fills or tell you what a strategy would have earned.
 
-## How it works
+## Try it without a wallet
 
-1. **Scan**: every 30s the scanner pulls the most active markets from the
-   Gamma API and sorts new ones into SKIP (resolved, expired, subjective
-   questions), SCHEDULED (the event is days away, check back later) or
-   CONTINUOUS (watch it now).
-2. **Route**: each CONTINUOUS market goes to the first strategy that accepts
-   it, in this order: sports, esports, earnings, mention counts, legal/events,
-   event-driven news, fair value, market making.
-3. **Evaluate**: every few seconds the strategy looks at fresh prices and its
-   own data source and may return a signal.
-4. **Execute**: a signal becomes a limit order for a fixed USD amount
-   (`fixed_trade_size_usd`). Nothing else happens until it fills: then the
-   Drift hedge (if the signal needs one) and the take-profit order go on. An
-   entry that hasn't filled after `entry_timeout_seconds` is cancelled and
-   any partial fill is kept. If the outcome rules out other options of the
-   same question (another candidate, another tweet-count bucket), the bot
-   also buys NO on those, but only when that NO is certain.
-5. **Follow**: positions are checked every 15s for entry fills, take-profit
-   fills, fair value exits and market resolution. Hedges are closed at
-   expiry. Positions are saved to disk after every change.
+Use Python 3.10 or newer. From the repo root, create a virtual environment with `python -m venv .venv`. Activate it with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` on macOS or Linux, then run:
 
-## Strategies
-
-| Strategy | Markets | Data | Enters when |
-|---|---|---|---|
-| Sports live racing | NBA, NFL, NHL, MLB, soccer games | FlashScore live scores (~1-3s) | A lead is historically near-safe (e.g. NBA 20+ points in the last 5 min) |
-| Esports live racing | League of Legends matches | LoL Esports live stats (~5-15s) | Win-probability model says 95%+ with a big gold and tower lead |
-| Earnings calendar | "Will X beat earnings?" | SEC EDGAR 8-K filings, Google News headlines | The result is out and clearly beats or misses |
-| Mention count | Tweet-count buckets, "Will Powell say X N times?" | Nitter, YouTube live captions, Fed transcripts | The count makes the outcome certain or one mention away |
-| Legal certainty | Verdicts, rulings, acquisitions, diplomatic meetings, strikes, IPOs | CourtListener, Supreme Court RSS, Reuters, web search | A court source at 95%+, or news consensus at 90%+ |
-| Event driven | Elections, politics | DuckDuckGo news search, Twitter via Nitter | An authoritative outlet (AP, Reuters, BBC...) reports the result |
-| Fair value | "Will BTC be above $X on Friday?" | Drift oracle prices | Market price is 20%+ below the GBM fair value; hedged on Drift |
-| Market making | Anything with a spread of 2+ ticks | Order book | Quotes one tick above the best bid with a take-profit under the ask |
-
-Most strategies hold until the market resolves. Market making exits on its
-take-profit and fair value exits once the mispricing is gone.
-
-## Setup
-
-Python 3.10 or newer.
-
-Windows (PowerShell):
-
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+```sh
+python -m pip install -r requirements.txt
 python -m playwright install chromium
-```
-
-Linux / macOS:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python -m playwright install chromium
-```
-
-`driftpy` pins older versions of a few packages, so pip may print a dependency
-warning about `cffi`; it doesn't affect the bot.
-
-## Configuration
-
-Settings live in `config/config.yaml`. Anything missing falls back to the
-defaults in `config/settings.py`, and unknown keys are reported in the log.
-
-Keys don't go in the YAML. Put them in a `.env` file next to `main.py` (it's
-in `.gitignore`) or set them as environment variables:
-
-```
-POLYMARKET_PRIVATE_KEY=0x...
-POLYMARKET_FUNDER_ADDRESS=0x...
-DRIFT_PRIVATE_KEY=...
-YOUTUBE_API_KEY=...
-SEC_USER_AGENT=Your Name you@example.com
-```
-
-- Without `POLYMARKET_PRIVATE_KEY` the bot is read-only: it scans and
-  evaluates, and logs the orders it would have sent.
-- Without `DRIFT_PRIVATE_KEY` signals that need a hedge are skipped.
-- `SEC_USER_AGENT` is required by SEC for EDGAR requests. Use a real contact.
-- `YOUTUBE_API_KEY` is only needed for speech mention markets.
-
-The main knobs:
-
-- `fixed_trade_size_usd`: size of every trade.
-- `hedge_leverage`: the Drift hedge notional is the trade size times this.
-- `entry_timeout_seconds`: how long an entry order may rest before it's cancelled.
-- `scanner.*`: how often to scan and the volume/liquidity floor.
-- one section per strategy, with `enabled` to switch it off.
-
-## Running
-
-```
-python main.py
-```
-
-Stop it with Ctrl+C. Positions, including entry orders still waiting to
-fill, are kept in `data/positions.json` and picked up again on the next start.
-
-- `logs/app.log`: the application log (also printed to the console)
-- `logs/trades.log`: one JSON object per line for every trade opened, closed
-  or rejected, plus a daily summary
-
-## Tests
-
-```
 python -m pytest
 ```
 
-The tests don't touch the network: parsers are fed saved HTML/JSON samples
-and the APIs are faked.
+The tests use fixtures and fake clients. To watch current markets, leave the wallet fields in [config/config.yaml](config/config.yaml) empty, and make sure `POLYMARKET_PRIVATE_KEY` and `DRIFT_PRIVATE_KEY` aren't set in your environment or a local `.env`. Then run:
 
-## Project layout
-
-```
-main.py                   entry point and the three loops
-config/                   config.yaml and the settings dataclasses
-models/domain.py          markets, orders, positions, signals
-core/                     scanner, classifier, watchlist, router, pricing, trade log
-strategies/               one module per strategy, plus mutual exclusivity
-execution/                order execution and Drift hedge rebalancing
-connectors/polymarket/    Gamma (market data) and CLOB (trading) clients
-connectors/drift/         Drift prices and order execution
-connectors/data_sources/  scrapers and APIs for news, scores, filings, tweets...
-connectors/ib/            Interactive Brokers market data (not used by a strategy yet)
-tests/
+```sh
+python main.py
 ```
 
-## Known limitations
+Look in `logs/app.log` for the read-only startup message. When a strategy finds an entry, the log shows what it would buy or sell. `logs/trades.log` records trade events and rejected signals as JSON lines. Stop with Ctrl+C.
 
-- Most data sources are scrapers (FlashScore, Nitter, Google News, Reuters).
-  They break when the sites change, and public Nitter instances come and go.
-- Tweet-count windows assume Polymarket's usual noon-to-noon ET window.
-- The fair value model is driftless GBM with volatility from recent Drift
-  prices. It ignores fees and jumps.
-- Drift and Polymarket both need a VPN from some countries; Google search
-  doesn't work through most VPNs, which is why web search uses DuckDuckGo.
+## What gets a look
 
-## Disclaimer
+The scanner pulls markets from the Gamma API every 30 seconds by default. It skips closed markets, puts distant events aside and passes the ones worth watching to the [router](core/router.py). The first enabled strategy that accepts a market gets it. Here's the order:
 
-This software is provided as is. Prediction markets and perps can lose money
-fast. Check the laws that apply where you live before trading.
+| Strategy | What it looks at |
+| --- | --- |
+| Sports | The score, the lead and how much time is left, from FlashScore. |
+| Esports | Gold, towers and the state of a League of Legends match. |
+| Earnings | SEC filings and news headlines for an earnings beat or miss. |
+| Mention counts | Posts, captions or transcripts, depending on whether the question is about a post count or words spoken. |
+| Legal events | Court records and reporting about a ruling or other named outcome. |
+| Event-driven news | Reporting that an election or political event has happened. |
+| Fair value | A crypto price threshold, time to expiry and recent Drift prices. |
+| Market making | The gap between the best bid and ask when none of the earlier strategies takes the market. |
+
+The [strategy implementations](strategies) have the entry and exit rules. For example, counting posts assumes a noon-to-noon Eastern time window; check the wording of the market before treating the count as an answer. Scores, headlines and public Nitter instances can disappear or lag. The fair-value estimate doesn't account for fees or price jumps.
+
+## When orders are enabled
+
+The bot reads wallet settings from its environment or a local `.env` beside `main.py`. Polymarket uses `POLYMARKET_PRIVATE_KEY` and, for a funded proxy account, `POLYMARKET_FUNDER_ADDRESS`. A Drift hedge needs `DRIFT_PRIVATE_KEY`; signals that require a hedge are skipped if Drift trading isn't available. Check the platform rules and the trading restrictions where you live before using real funds.
+
+The [execution code](execution/engine.py) sizes an entry using `fixed_trade_size_usd`. If the limit order times out, it cancels the unfilled part and keeps track of any shares that did fill. Hedges and take-profit orders depend on the filled position. Some strategies also signal NO on other outcomes of the same event when their rules treat those outcomes as ruled out. Positions and pending entries are saved in `data/positions.json` for the next start.
+
+To change what runs, edit [config/config.yaml](config/config.yaml). Each strategy has an `enabled` switch. The same file sets the scanner filters, entry timeout and hedge leverage; [config/settings.py](config/settings.py) has the defaults. For EDGAR, set `SEC_USER_AGENT` to a real contact. `YOUTUBE_API_KEY` is used to find videos for speech markets.
