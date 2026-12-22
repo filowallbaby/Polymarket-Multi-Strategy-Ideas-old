@@ -621,7 +621,7 @@ class EsportsLiveRacingStrategy(BaseStrategy):
             side=OrderSide.BUY,
             token_id=token_id,
             target_price=target_price,
-            target_size=Decimal("0"),  # set later from fixed_trade_size
+            target_size=Decimal("0"),
             confidence=confidence,
             signal_strength=signal_strength,
             reason=(

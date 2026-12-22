@@ -204,7 +204,7 @@ class MarketMakingStrategy(BaseStrategy):
             side=OrderSide.BUY,
             token_id=market.yes_token.token_id,
             target_price=bid_price,
-            target_size=Decimal("0"),  # set later from fixed_trade_size
+            target_size=Decimal("0"),
             confidence=Decimal("0.7"),
             reason=f"MM: spread={spread_in_ticks} ticks, bid={ob.best_bid}+1tick={bid_price}, TP={tp_price}",
             requires_hedge=hedgeable,

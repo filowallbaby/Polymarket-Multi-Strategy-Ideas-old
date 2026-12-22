@@ -170,39 +170,39 @@ class TradingBot:
             logger.debug("No positions file found, starting fresh")
             return
 
-        def dec(value) -> Optional[Decimal]:
+        def optional_decimal(value) -> Optional[Decimal]:
             return Decimal(str(value)) if value not in (None, "") else None
 
         try:
-            with open(POSITIONS_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
+            with open(POSITIONS_FILE, "r", encoding="utf-8") as positions_file:
+                snapshot = json.load(positions_file)
 
-            for p in data.get("positions", []):
+            for record in snapshot.get("positions", []):
                 position = Position(
-                    id=p["id"],
-                    market_id=p["market_id"],
-                    token_id=p["token_id"],
-                    outcome=p["outcome"],
-                    size=Decimal(str(p["size"])),
-                    avg_entry_price=Decimal(str(p["avg_entry_price"])),
-                    current_price=Decimal(str(p.get("current_price") or p["avg_entry_price"])),
-                    status=PositionStatus(p.get("status", "open")),
-                    strategy=StrategyType[p.get("strategy", "NONE")],
-                    entry_order_id=p.get("entry_order_id"),
-                    ordered_size=dec(p.get("ordered_size")),
-                    hedge_exchange=p.get("hedge_exchange"),
-                    hedge_symbol=p.get("hedge_symbol"),
-                    hedge_side=OrderSide(p["hedge_side"]) if p.get("hedge_side") else None,
-                    delta_neutral=bool(p.get("delta_neutral", False)),
-                    hedge_size=dec(p.get("hedge_size")),
-                    hedge_base_size=dec(p.get("hedge_base_size")),
-                    hedge_entry_price=dec(p.get("hedge_entry_price")),
-                    take_profit_price=dec(p.get("take_profit_price")),
-                    take_profit_order_id=p.get("take_profit_order_id"),
-                    entry_reason=p.get("entry_reason", ""),
+                    id=record["id"],
+                    market_id=record["market_id"],
+                    token_id=record["token_id"],
+                    outcome=record["outcome"],
+                    size=Decimal(str(record["size"])),
+                    avg_entry_price=Decimal(str(record["avg_entry_price"])),
+                    current_price=Decimal(str(record.get("current_price") or record["avg_entry_price"])),
+                    status=PositionStatus(record.get("status", "open")),
+                    strategy=StrategyType[record.get("strategy", "NONE")],
+                    entry_order_id=record.get("entry_order_id"),
+                    ordered_size=optional_decimal(record.get("ordered_size")),
+                    hedge_exchange=record.get("hedge_exchange"),
+                    hedge_symbol=record.get("hedge_symbol"),
+                    hedge_side=OrderSide(record["hedge_side"]) if record.get("hedge_side") else None,
+                    delta_neutral=bool(record.get("delta_neutral", False)),
+                    hedge_size=optional_decimal(record.get("hedge_size")),
+                    hedge_base_size=optional_decimal(record.get("hedge_base_size")),
+                    hedge_entry_price=optional_decimal(record.get("hedge_entry_price")),
+                    take_profit_price=optional_decimal(record.get("take_profit_price")),
+                    take_profit_order_id=record.get("take_profit_order_id"),
+                    entry_reason=record.get("entry_reason", ""),
                 )
-                if p.get("opened_at"):
-                    position.opened_at = datetime.fromisoformat(p["opened_at"])
+                if record.get("opened_at"):
+                    position.opened_at = datetime.fromisoformat(record["opened_at"])
                 if position.hedge_size and position.hedge_entry_price and position.hedge_base_size is None \
                         and position.status == PositionStatus.HEDGED:
                     position.hedge_base_size = position.hedge_size / position.hedge_entry_price
@@ -215,50 +215,50 @@ class TradingBot:
 
     def _save_positions(self) -> None:
         """Write every position that isn't closed to POSITIONS_FILE, atomically."""
-        live = [p for p in self._positions.values() if p.status != PositionStatus.CLOSED]
+        live_positions = [position for position in self._positions.values() if position.status != PositionStatus.CLOSED]
 
         def text(value) -> Optional[str]:
             return str(value) if value is not None else None
 
-        data = {
+        snapshot = {
             "saved_at": utc_now().isoformat(),
             "positions": [
                 {
-                    "id": p.id,
-                    "market_id": p.market_id,
-                    "token_id": p.token_id,
-                    "outcome": p.outcome,
-                    "size": str(p.size),
-                    "avg_entry_price": str(p.avg_entry_price),
-                    "current_price": str(p.current_price),
-                    "status": p.status.value,
-                    "strategy": p.strategy.name,
-                    "entry_order_id": p.entry_order_id,
-                    "ordered_size": text(p.ordered_size),
-                    "hedge_exchange": p.hedge_exchange,
-                    "hedge_symbol": p.hedge_symbol,
-                    "hedge_side": p.hedge_side.value if p.hedge_side else None,
-                    "delta_neutral": p.delta_neutral,
-                    "hedge_size": text(p.hedge_size),
-                    "hedge_base_size": text(p.hedge_base_size),
-                    "hedge_entry_price": text(p.hedge_entry_price),
-                    "take_profit_price": text(p.take_profit_price),
-                    "take_profit_order_id": p.take_profit_order_id,
-                    "entry_reason": p.entry_reason,
-                    "opened_at": p.opened_at.isoformat(),
+                    "id": position.id,
+                    "market_id": position.market_id,
+                    "token_id": position.token_id,
+                    "outcome": position.outcome,
+                    "size": str(position.size),
+                    "avg_entry_price": str(position.avg_entry_price),
+                    "current_price": str(position.current_price),
+                    "status": position.status.value,
+                    "strategy": position.strategy.name,
+                    "entry_order_id": position.entry_order_id,
+                    "ordered_size": text(position.ordered_size),
+                    "hedge_exchange": position.hedge_exchange,
+                    "hedge_symbol": position.hedge_symbol,
+                    "hedge_side": position.hedge_side.value if position.hedge_side else None,
+                    "delta_neutral": position.delta_neutral,
+                    "hedge_size": text(position.hedge_size),
+                    "hedge_base_size": text(position.hedge_base_size),
+                    "hedge_entry_price": text(position.hedge_entry_price),
+                    "take_profit_price": text(position.take_profit_price),
+                    "take_profit_order_id": position.take_profit_order_id,
+                    "entry_reason": position.entry_reason,
+                    "opened_at": position.opened_at.isoformat(),
                 }
-                for p in live
+                for position in live_positions
             ],
         }
 
         try:
             POSITIONS_FILE.parent.mkdir(parents=True, exist_ok=True)
             tmp_path = POSITIONS_FILE.with_suffix(".tmp")
-            with open(tmp_path, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2)
+            with open(tmp_path, "w", encoding="utf-8") as positions_file:
+                json.dump(snapshot, positions_file, indent=2)
             # Replace in one step so a crash never leaves half a file
             os.replace(tmp_path, POSITIONS_FILE)
-            logger.debug(f"Saved {len(live)} positions to file")
+            logger.debug(f"Saved {len(live_positions)} positions to file")
         except Exception as e:
             logger.error(f"Failed to save positions: {e}")
 

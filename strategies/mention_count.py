@@ -243,7 +243,7 @@ class MentionCountStrategy(BaseStrategy):
             side=side,
             token_id=token_id,
             target_price=target_price,
-            target_size=Decimal("0"),  # set later from fixed_trade_size
+            target_size=Decimal("0"),
             confidence=Decimal(str(confidence)),
             signal_strength=signal_strength,
             reason=f"Mention count: {trigger_info}",
@@ -319,7 +319,7 @@ class MentionCountStrategy(BaseStrategy):
             side=side,
             token_id=token_id,
             target_price=target_price,
-            target_size=Decimal("0"),  # set later from fixed_trade_size
+            target_size=Decimal("0"),
             confidence=Decimal(str(confidence)),
             signal_strength=signal_strength,
             reason=f"Tweet count: {trigger_info}",
